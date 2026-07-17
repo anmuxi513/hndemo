@@ -4,3 +4,4 @@ Plan: docs/superpowers/plans/2026-07-17-ai养护卫士监管后台原型.md
 Branch: feat/prototype
 
 Task 1: complete (commit 5ae360f, scaffold verified: build ok, single index.html)
+Task 2: complete (commit f66ed87, review clean; minor: hash fallback only strips '#/' — inherited from plan, non-blocking)
