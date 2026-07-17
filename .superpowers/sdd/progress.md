@@ -1,0 +1,5 @@
+# SDD Progress — AI养护卫士监管后台原型
+
+Plan: docs/superpowers/plans/2026-07-17-ai养护卫士监管后台原型.md
+Branch: feat/prototype
+
