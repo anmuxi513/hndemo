@@ -1,0 +1,17 @@
+export const MENUS = [
+  { key:'dashboard', title:'驾驶舱', icon:'🖥' },
+  { key:'devices', title:'设备中心', icon:'📡', children:[{key:'devices',title:'设备列表'},{key:'devices-map',title:'设备地图'},{key:'devices-log',title:'设备日志'}] },
+  { key:'events', title:'AI事件中心', icon:'⚠' },
+  { key:'ops', title:'作业监管', icon:'🚧' },
+  { key:'vehicles', title:'车辆管理', icon:'🚚' },
+  { key:'staff', title:'人员管理', icon:'👷' },
+  { key:'fence', title:'电子围栏', icon:'⬡' },
+  { key:'alarms', title:'告警中心', icon:'🔔' },
+  { key:'analytics', title:'数据分析', icon:'📊' },
+  { key:'models', title:'AI模型中心', icon:'🧠' },
+  { key:'map', title:'地图中心', icon:'🗺' },
+  { key:'maintenance', title:'运维中心', icon:'🛠' },
+  { key:'system', title:'系统管理', icon:'⚙' },
+  { key:'risk', title:'风险预测中心', icon:'🔮' },
+  { key:'twin', title:'数字孪生', icon:'🌐' },
+]
