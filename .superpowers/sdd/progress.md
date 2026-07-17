@@ -6,3 +6,4 @@ Branch: feat/prototype
 Task 1: complete (commit 5ae360f, scaffold verified: build ok, single index.html)
 Task 2: complete (commit f66ed87, review clean; minor: hash fallback only strips '#/' — inherited from plan, non-blocking)
 Task 3: complete (commit 84b89c4, verified 13 exports, no random/date, build ok)
+Task 4: complete (commit ccc89eb, 8 components+index, verbatim from brief, build ok)
