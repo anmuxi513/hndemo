@@ -12,3 +12,7 @@ Task 6-11: complete (commit 32f22c3, all 15 pages built in parallel, consolidate
   - minor: alarms.notified holds names; channel tags hash-derived (Task9)
   - minor: MapCenter synthesizes coords for projects/fences (no native lng/lat) (Task10)
   - note: Chart gained additive onEvents prop (Task5)
+Final review: 1 Important (submenu) fixed at commit f19247a; no other Critical/Important. Build ok.
+Task 12: complete — self-contained single-file (1.28MB), no external requests, published as Artifact.
+  URL: https://claude.ai/code/artifact/c204afb4-c26d-4bc6-bcd2-18a513d66242
+ALL TASKS COMPLETE.
