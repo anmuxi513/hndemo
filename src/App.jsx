@@ -40,6 +40,6 @@ export default function App(){
   const { route, navigate } = useHashRoute()
   const Page = PAGES[route] || (() => <div style={{color:'var(--text-2)'}}>模块建设中：{route}</div>)
   return <Shell route={route} navigate={navigate}>
-    <Page navigate={navigate}/>
+    <Page key={route} route={route} navigate={navigate}/>
   </Shell>
 }

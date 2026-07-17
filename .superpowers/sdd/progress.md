@@ -8,3 +8,7 @@ Task 2: complete (commit f66ed87, review clean; minor: hash fallback only strips
 Task 3: complete (commit 84b89c4, verified 13 exports, no random/date, build ok)
 Task 4: complete (commit ccc89eb, 8 components+index, verbatim from brief, build ok)
 Task 5: complete (commit fd3036c, dashboard+GisMap+VideoTile, build ok 1.22MB; note: Chart gained additive onEvents prop)
+Task 6-11: complete (commit 32f22c3, all 15 pages built in parallel, consolidated build ok 1.28MB)
+  - minor: alarms.notified holds names; channel tags hash-derived (Task9)
+  - minor: MapCenter synthesizes coords for projects/fences (no native lng/lat) (Task10)
+  - note: Chart gained additive onEvents prop (Task5)

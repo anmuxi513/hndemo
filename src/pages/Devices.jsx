@@ -15,8 +15,9 @@ const TABS = [
 const LOG_EVENT = (d, i) =>
   d.status === 'offline' ? '离线告警' : i % 3 === 0 ? 'AI 识别上报' : '心跳上报'
 
-export default function Devices() {
-  const [tab, setTab] = useState('list')
+const ROUTE_TAB = { 'devices-map': 'map', 'devices-log': 'log' }
+export default function Devices({ route } = {}) {
+  const [tab, setTab] = useState(ROUTE_TAB[route] || 'list')
   const [selected, setSelected] = useState(null)
 
   const total = devices.length
