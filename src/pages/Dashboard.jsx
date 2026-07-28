@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MetricCard, Panel, Chart, Badge } from '../components/ui'
 import GisMap from '../components/GisMap'
 import VideoTile from '../components/VideoTile'
@@ -24,7 +24,10 @@ export default function Dashboard({ navigate }) {
   const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`
   const dateStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
 
-  const mapPoints = devices.map((d) => ({ lng: d.lng, lat: d.lat, name: d.name, status: d.status }))
+  const mapPoints = useMemo(
+    () => devices.map((d) => ({ lng: d.lng, lat: d.lat, name: d.name, status: d.status })),
+    [],
+  )
   const camTiles = cameraTop.slice(0, 4)
   const rankEvents = events.slice(0, 8)
   const isUp = overview.dodPct >= 0

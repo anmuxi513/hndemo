@@ -2,6 +2,15 @@
 // 说明：为保证构建可复现，禁止使用 Math.random() / new Date()，
 // 一律使用基于索引的确定性伪随机（sine 散列）与静态时间字符串。
 
+import shot550 from '../images/20260728-140550.jpg'
+import shot558 from '../images/20260728-140558.jpg'
+import shot601 from '../images/20260728-140601.jpg'
+import shot604 from '../images/20260728-140604.jpg'
+import shot607 from '../images/20260728-140607.jpg'
+import shot610 from '../images/20260728-140610.jpg'
+import shot613 from '../images/20260728-140613.jpg'
+import shotYanhuo from '../images/img_v3_02141_bbca0ca4-04a2-4a27-b441-bb62dac8bb6g.jpg'
+
 // 确定性伪随机 [0,1)
 const rnd = (seed) => {
   const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
@@ -11,10 +20,17 @@ const rndInt = (seed, a, b) => a + Math.floor(rnd(seed) * (b - a + 1))
 // 经纬度抖动，围绕上海 lng≈121.5 lat≈31.2
 const jitter = (seed, salt) => (rnd(seed * 3 + salt * 7 + 1) - 0.5) * 0.3
 
-// 纯色 data URI 占位图
-const imgPh = (h) =>
-  `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='80'><rect width='120' height='80' fill='%23${h}'/></svg>`
-const IMG_COLORS = ['123253', '1c3a5e', '0f2743', '2c4a70', '16324f', '0d2036']
+// AI 事件真实抓拍（type 与图中识别标签一致，循环复用为假数据）
+const EVENT_SHOTS = [
+  { img: shot550, type: '未穿反光衣', time: '14:05:50' },
+  { img: shot558, type: '未穿反光衣', time: '14:05:58' },
+  { img: shot601, type: '未穿反光衣', time: '14:06:01' },
+  { img: shot604, type: '未佩戴安全帽', time: '14:06:04' },
+  { img: shot607, type: '未佩戴安全帽', time: '14:06:07' },
+  { img: shot610, type: '未佩戴安全帽', time: '14:06:10' },
+  { img: shot613, type: '未佩戴安全帽', time: '14:06:13' },
+  { img: shotYanhuo, type: '冒烟起火', time: '14:06:20', location: '水库大桥养护段' },
+]
 
 const pad2 = (n) => String(n).padStart(2, '0')
 const timeStr = (h, m, s) => `${pad2(h)}:${pad2(m)}:${pad2(s)}`
@@ -33,7 +49,7 @@ export const overview = {
 
 // ---------- 基础字典 ----------
 export const eventTypes = [
-  '未戴安全帽', '未穿反光衣', '越界', '人员跌倒', '烟火', '聚集', '闯入', '车辆超速', '逆行',
+  '未穿反光衣', '未佩戴安全帽', '冒烟起火',
 ]
 const LEVELS = ['高', '中', '低']
 const EVENT_STATUS = ['未处理', '处理中', '已完成', '已关闭']
@@ -85,18 +101,21 @@ export const devices = Array.from({ length: 16 }, (_, i) => {
 
 // ---------- events ----------
 export const events = Array.from({ length: 26 }, (_, i) => {
+  const shot = EVENT_SHOTS[i % EVENT_SHOTS.length]
+  const cycle = Math.floor(i / EVENT_SHOTS.length)
+  const [h, m, s] = shot.time.split(':').map(Number)
   const proj = projects[i % projects.length]
   const dev = devices[i % devices.length]
   return {
     id: 'E' + (1000 + i),
-    time: timeStr(15 - (Math.floor(i / 12) % 3), (58 - i + 60) % 60, (12 + i * 3) % 60),
-    type: eventTypes[i % eventTypes.length],
+    time: timeStr((h - cycle + 24) % 24, m, s),
+    type: shot.type,
     project: proj.name,
     device: dev.name,
-    location: '上海市浦东新区源深路 K' + (10 + i),
+    location: shot.location || ('上海市浦东新区源深路 K' + (10 + i)),
     level: LEVELS[i % 3],
     status: EVENT_STATUS[i % 4],
-    img: imgPh(IMG_COLORS[i % IMG_COLORS.length]),
+    img: shot.img,
     aiConfidence: 90 + (i % 10),
   }
 })

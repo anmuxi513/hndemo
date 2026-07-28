@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { Tabs, Drawer, Badge, Panel } from '../components/ui'
 import EventDetail, { STATUS_LEVEL, RISK_LEVEL } from '../components/EventDetail'
-import { events, eventTypes } from '../mock/mockData'
+import { events } from '../mock/mockData'
 
 const STATUS_TABS = [
   { key: 'all', label: '全部' },
@@ -12,7 +12,12 @@ const STATUS_TABS = [
   { key: '已关闭', label: '已关闭' },
 ]
 
-const TYPE_TABS = [{ key: 'all', label: '全部类型' }, ...eventTypes.map((t) => ({ key: t, label: t }))]
+const TYPE_TABS = [
+  { key: 'all', label: '全部类型' },
+  { key: '未穿反光衣', label: '未穿反光衣' },
+  { key: '未佩戴安全帽', label: '未佩戴安全帽' },
+  { key: '冒烟起火', label: '冒烟起火' },
+]
 
 export default function Events() {
   const [status, setStatus] = useState('all')

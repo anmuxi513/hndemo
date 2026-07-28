@@ -1,101 +1,231 @@
-import Chart from './ui/Chart'
+import { useEffect, useRef, useCallback } from 'react'
+import AMapLoader from '@amap/amap-jsapi-loader'
 
-// 离线散点地图（无外网地图瓦片/无 geojson）：在归一化经纬度坐标系上绘制点位，
-// 用径向渐变容器 + 网格背景模拟“大屏 GIS”观感。
-// points: Array<{lng:number, lat:number, name:string, status:'online'|'offline'|string}>
+const AMAP_KEY = 'c101163cec6d255684964bf060f08b87'
+const AMAP_STYLE = 'amap://styles/61fc6460c639c3efdf7c5926c8c21be8'
+const FALLBACK_BG = '#0a1a2f'
+
+const C = { online: '#00e5ff', offline: '#ef4444' }
+
+function centerOf(points) {
+  if (!points.length) return [121.55, 31.2]
+  const s = points.reduce((a, p) => [a[0] + p.lng, a[1] + p.lat], [0, 0])
+  return [s[0] / points.length, s[1] / points.length]
+}
+
 export default function GisMap({ points = [], height = 360 }) {
-  const data = points.map((p) => ({
-    name: p.name,
-    value: [p.lng, p.lat],
-    status: p.status,
-  }))
-  const onlineCount = points.filter((p) => p.status !== 'offline').length
-  const offlineCount = points.length - onlineCount
+  const containerRef = useRef(null)
+  const mapRef = useRef(null)
+  const AMapRef = useRef(null)
+  const markersRef = useRef([])
+  const infoWindowRef = useRef(null)
+  const animFrameRef = useRef(null)
+  const fitDoneRef = useRef(false)
+  const pointsRef = useRef(points)
+  pointsRef.current = points
 
-  const option = {
-    backgroundColor: 'transparent',
-    grid: { left: 6, right: 6, top: 6, bottom: 6 },
-    xAxis: {
-      min: 121.35, max: 121.75, show: false, type: 'value',
-      splitLine: { show: false },
-    },
-    yAxis: {
-      min: 31.05, max: 31.35, show: false, type: 'value',
-      splitLine: { show: false },
-    },
-    tooltip: {
-      trigger: 'item',
-      backgroundColor: 'rgba(10,26,47,.92)',
-      borderColor: '#1c3a5e',
-      textStyle: { color: '#e6f2ff', fontSize: 12 },
-      formatter: (o) =>
-        `${o.data.name}<br/>状态：${o.data.status === 'offline' ? '离线' : '在线'}<br/>坐标：${o.data.value[0].toFixed(3)}, ${o.data.value[1].toFixed(3)}`,
-    },
-    series: [
-      // 静态底点（无光圈），加强分布密度感
-      {
-        type: 'scatter',
-        coordinateSystem: 'cartesian2d',
-        data,
-        symbolSize: 6,
-        itemStyle: {
-          color: (p) => (p.data.status === 'offline' ? '#ef4444' : '#00e5ff'),
-          opacity: 0.35,
-        },
-        silent: true,
-        z: 1,
-      },
-      // 呼吸光圈点位（可交互）
-      {
-        type: 'effectScatter',
-        coordinateSystem: 'cartesian2d',
-        data,
-        symbolSize: 10,
-        rippleEffect: { scale: 3, brushType: 'stroke' },
-        itemStyle: {
-          color: (p) => (p.data.status === 'offline' ? '#ef4444' : '#00e5ff'),
-          shadowBlur: 8,
-          shadowColor: 'rgba(0,229,255,.6)',
-        },
-        label: { show: false },
-        z: 2,
-      },
-    ],
-  }
+  const h = typeof height === 'number' ? `${height}px` : height || '360px'
 
-  const onEvents = {
-    click: (params) => {
-      // 原型级：仅打印，不做实际跳转
-      // eslint-disable-next-line no-console
-      console.log('[GisMap] click point:', params && params.data)
-    },
-  }
+  // ---------- 初始化地图（仅一次） ----------
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+
+    let cancelled = false
+
+    AMapLoader.load({
+      key: AMAP_KEY,
+      version: '2.0',
+      plugins: ['AMap.InfoWindow'],
+    })
+      .then((AMap) => {
+        if (cancelled) return
+        AMapRef.current = AMap
+
+        const map = new AMap.Map(el, {
+          center: centerOf(pointsRef.current),
+          zoom: 12,
+          zooms: [2, 19],
+          viewMode: '2D',
+          mapStyle: AMAP_STYLE,
+          showLabel: true,
+          rotateEnable: false,
+          defaultCursor: 'pointer',
+          resizeEnable: true,
+          zoomEnable: true,
+          dragEnable: true,
+          scrollWheel: true,
+          doubleClickZoom: true,
+          keyboardEnable: false,
+          isHotspot: false,
+        })
+        mapRef.current = map
+
+        // 创建信息窗
+        const infoWindow = new AMap.InfoWindow({
+          offset: new AMap.Pixel(0, -35),
+          closeWhenClickMap: true,
+        })
+        infoWindowRef.current = infoWindow
+
+        // 点击空白处关闭信息窗
+        map.on('click', () => {
+          infoWindow.close()
+        })
+
+        // 地图就绪后同步标记（父组件 points 引用稳定时不会再触发下方 effect）
+        syncMarkersRef.current?.()
+      })
+      .catch((err) => {
+        console.warn('[GisMap] 高德地图加载失败', err)
+      })
+
+    return () => {
+      cancelled = true
+      if (mapRef.current) {
+        mapRef.current.destroy()
+        mapRef.current = null
+      }
+      fitDoneRef.current = false
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current)
+    }
+  }, [])
+
+  // ---------- 创建 / 更新标记 ----------
+  const syncMarkers = useCallback(() => {
+    const map = mapRef.current
+    const AMap = AMapRef.current
+    const pts = pointsRef.current
+    if (!map || !AMap) return
+
+    // 清除旧标记
+    markersRef.current.forEach((m) => {
+      if (m && m.setMap) m.setMap(null)
+    })
+    markersRef.current = []
+
+    // 添加新标记
+    pts.forEach((p, i) => {
+      const color = p.status === 'offline' ? C.offline : C.online
+      const content = `
+        <div class="gis-marker" style="
+          position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+        ">
+          <span class="gis-pulse" style="
+            position:absolute;width:28px;height:28px;border-radius:50%;
+            background:${color}33;animation:gis-pulse 1.6s ease-out infinite;
+            animation-delay:${i * 0.12}s;
+          "></span>
+          <span style="
+            position:relative;display:block;width:10px;height:10px;border-radius:50%;
+            background:${color};border:2px solid #fff;box-shadow:0 0 8px ${color};
+          "></span>
+        </div>`
+
+      const marker = new AMap.Marker({
+        position: [p.lng, p.lat],
+        content,
+        anchor: 'center',
+        offset: new AMap.Pixel(0, 0),
+        cursor: 'pointer',
+      })
+
+      // 点击标记
+      marker.on('click', () => {
+        const infoWin = infoWindowRef.current
+        if (!infoWin) return
+        infoWin.setContent(`
+          <div style="
+            padding:10px 16px;color:#e6f2ff;font-size:13px;white-space:nowrap;min-width:160px;
+          ">
+            <div style="font-weight:700;margin-bottom:4px;color:${color}">
+              ● ${p.name}
+            </div>
+            <div style="display:flex;gap:12px;font-size:12px;color:#8aa4c0">
+              <span>${p.status === 'offline' ? '离线' : '在线'}</span>
+              <span>${Number(p.lng).toFixed(3)}, ${Number(p.lat).toFixed(3)}</span>
+            </div>
+          </div>`)
+        infoWin.open(map, [p.lng, p.lat])
+        // eslint-disable-next-line no-console
+        console.log('[GisMap] click point:', p)
+      })
+
+      marker.setMap(map)
+      markersRef.current.push(marker)
+    })
+
+    // 仅首次适配视图，避免后续同步把用户拖动/缩放拉回
+    if (pts.length && !fitDoneRef.current) {
+      map.setFitView(null, false, [60, 60, 60, 60])
+      fitDoneRef.current = true
+    }
+  }, [])
+
+  const syncMarkersRef = useRef(syncMarkers)
+  syncMarkersRef.current = syncMarkers
+
+  useEffect(() => {
+    syncMarkers()
+  }, [points, syncMarkers])
+
+  // ---------- 容器尺寸变化 ----------
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const t = setTimeout(() => {
+      // AMap v2 自动 resize，但尺寸变化后手动触发一下更稳定
+      if (typeof map.resize === 'function') map.resize()
+    }, 200)
+    return () => clearTimeout(t)
+  }, [height])
+
+  // ---------- 注入 CSS 动画 + 信息窗样式覆盖 ----------
+  useEffect(() => {
+    if (document.getElementById('gis-marker-style')) return
+    const style = document.createElement('style')
+    style.id = 'gis-marker-style'
+    style.textContent = `
+      @keyframes gis-pulse {
+        0%   { transform:scale(0.4); opacity:1; }
+        100% { transform:scale(2.2); opacity:0; }
+      }
+      /* 高德信息窗：统一暗色背景 */
+      .amap-info-content {
+        background: #0f2743 !important;
+        box-shadow: 0 0 16px rgba(0,0,0,.5) !important;
+        border: 1px solid #1c3a5e !important;
+        border-radius: 6px !important;
+      }
+      .amap-info-sharp {
+        border-top-color: #0f2743 !important;
+      }
+      .amap-info-contentContainer {
+        background: transparent !important;
+      }
+      .amap-info-outer {
+        box-shadow: none !important;
+        border: none !important;
+      }
+    `
+    document.head.appendChild(style)
+    return () => {}
+  }, [])
 
   return (
     <div
       style={{
         position: 'relative',
+        width: '100%',
+        height: h,
+        minHeight: 200,
         borderRadius: 8,
         overflow: 'hidden',
-        background: 'radial-gradient(circle at 50% 40%, #123253, #0a1a2f)',
-        backgroundImage:
-          'radial-gradient(circle at 50% 40%, #123253, #0a1a2f), ' +
-          'repeating-linear-gradient(0deg, rgba(0,229,255,.06) 0, rgba(0,229,255,.06) 1px, transparent 1px, transparent 40px), ' +
-          'repeating-linear-gradient(90deg, rgba(0,229,255,.06) 0, rgba(0,229,255,.06) 1px, transparent 1px, transparent 40px)',
         border: '1px solid var(--border)',
+        background: FALLBACK_BG,
       }}
     >
-      <div
-        style={{
-          position: 'absolute', top: 8, left: 10, fontSize: 12, color: 'var(--text-2)',
-          display: 'flex', gap: 12, zIndex: 2,
-        }}
-        className="num"
-      >
-        <span><span style={{ color: 'var(--primary)' }}>●</span> 在线 {onlineCount}</span>
-        <span><span style={{ color: 'var(--danger)' }}>●</span> 离线 {offlineCount}</span>
-      </div>
-      <Chart option={option} height={height} onEvents={onEvents} />
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
     </div>
   )
 }
